@@ -13,7 +13,7 @@ Notes are grouped into topic folders. Each topic has an index page that lists al
 | [Agents](./notes/agent/README.md) | Agent harness survey · MCP primer |
 | [Distillation](./notes/distillation/README.md) | On-policy distillation (OPD) and on-policy self-distillation (OPSD): a quarterly literature review, full translations of a blog post and papers, and plain-language paper explainers |
 | [Fundamentals](./notes/fundamentals/README.md) | Positional encoding illustrated · entropy, cross entropy and KL divergence |
-| [Inference](./notes/inference/README.md) | Mooncake and KVCache reuse · DeepSeek V4.1 Flash deployment · FlashAttention-3 · Flash-Decoding |
+| [Inference](./notes/inference/README.md) | Mooncake and KVCache reuse · DeepSeek V4.1 Flash deployment · FlashAttention-3 and FlashAttention-4 · Flash-Decoding |
 | [LLM APIs](./notes/llm_api/README.md) | Free and low-cost LLM APIs: quotas, prices and setup |
 | [Multimodal](./notes/multimodal/README.md) | Free and low-cost TTS and text-to-image · Gemini 3 Pro Image |
 | [Scaling Laws](./notes/scaling_laws/README.md) | Kaplan, Chinchilla, and scaling laws for finetuning and distillation |
@@ -25,6 +25,7 @@ Notes are grouped into topic folders. Each topic has an index page that lists al
 Dates are when the notes were added.
 
 - 2026-12-08 · Inference: [FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision (Full Paper Translation)](./notes/inference/FlashAttention-3-Fast-and-Accurate-Attention_en.md)
+- 2026-12-08 · Inference: [FlashAttention-4: Algorithm and Kernel Pipelining Co-Design for Asymmetric Hardware Scaling (Full Paper Translation)](./notes/inference/FlashAttention-4_en.md)
 - 2026-11-28 · Inference: [KV Cache Mechanisms in SGLang and Mooncake: Storage Tiers, Data Movement, Eviction, Transfer and Scheduling](./notes/inference/SGLang-Mooncake-KVCache-Mechanisms_en.md)
 - 2026-11-26 · Inference: [SGLang PD Disaggregation Study Notes (Mooncake Backend): Code Structure, Request Flow, Transfer Layer, Fault Tolerance and Local Testing](./notes/inference/SGLang-PD-Disaggregation-Mooncake-Notes_en.md)
 

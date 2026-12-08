@@ -22,6 +22,9 @@
 - [DeepSeek V4.1 Flash 推理部署 Q&A：DeepInfer 官方文档全文翻译](./DeepSeek-V4.1-Flash-Inference-Deployment-QA.md) · 2026-10-20
   - DeepSeek 官方的线上部署细节：单集群每天 155 万亿 tokens；Prefill 用 8 卡机器、尽量小的 EP，Decode 用 64–128 卡超节点做 Wide-EP，Block KVCache 存在约 100 PiB 的独立 3FS 集群上（TTL 3–7 天）。另含 EPLB 与 DP 负载均衡参数、SWA Bounded Replay 的命中与重算、DSpark 变长验证（生产点吞吐 +4–7%）。
 
+- [FlashAttention-4：面向非对称硬件扩展的算法与内核流水线协同设计（论文全文翻译）](./FlashAttention-4.md) · 2026-03-05
+  - Blackwell 上张量核心算力翻倍，但指数单元和共享内存带宽没变，注意力的瓶颈转到了 softmax 和共享内存上。FA4 用完全异步的 MMA 重排前向和反向流水线，在 FMA 单元上用多项式模拟部分指数运算，只在最大值涨幅超过阈值时才重缩放，反向用 2-CTA MMA 把共享内存流量降到只比 MMA 多约 5%、全局原子加减半。B200、BF16 下最高 1613 TFLOPs/s（71% 利用率），比 cuDNN 9.13 最高快 1.3 倍、比 Triton 快 2.7 倍；全用 CuTe-DSL 编写，编译快 22–32 倍。原文为 CC BY-NC-SA 4.0，本译文同样仅限非商业使用。
+
 - [Mooncake：以更多存储换取更少计算（FAST 2025 论文全文翻译）](./Mooncake-KVCache-Centric-Serving.md) · 2025-02-25
   - 将预填充／解码分离与全局 KVCache 复用结合：真实对话轨迹中，满足 SLO 的有效请求比例提高 59%–498%；全局缓存命中率最高为本地缓存的 2.36 倍，预填充计算时间最多减少 48%。含全部图表、算法和参考文献，区分生产统计与回放实验。
 
