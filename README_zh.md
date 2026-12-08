@@ -24,6 +24,7 @@
 
 日期为收录日期。
 
+- 2026-12-08 · 推理优化：[FlashAttention：具备 IO 感知的快速且内存高效的精确注意力（通俗解读）](./notes/inference/FlashAttention.md)
 - 2026-12-08 · 推理优化：[FlashAttention-2：通过更好的并行与工作划分加速注意力（通俗解读）](./notes/inference/FlashAttention-2.md)
 - 2026-12-08 · 推理优化：[FlashAttention-3：借助异步与低精度实现快速且精确的注意力（论文全文翻译）](./notes/inference/FlashAttention-3-Fast-and-Accurate-Attention.md)
 - 2026-12-08 · 推理优化：[FlashAttention-4：面向非对称硬件扩展的算法与内核流水线协同设计（论文全文翻译）](./notes/inference/FlashAttention-4.md)

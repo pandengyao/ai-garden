@@ -24,6 +24,7 @@ Notes are grouped into topic folders. Each topic has an index page that lists al
 
 Dates are when the notes were added.
 
+- 2026-12-08 · Inference: [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness (Plain-Language Explainer)](./notes/inference/FlashAttention_en.md)
 - 2026-12-08 · Inference: [FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning (Plain-Language Explainer)](./notes/inference/FlashAttention-2_en.md)
 - 2026-12-08 · Inference: [FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision (Full Paper Translation)](./notes/inference/FlashAttention-3-Fast-and-Accurate-Attention_en.md)
 - 2026-12-08 · Inference: [FlashAttention-4: Algorithm and Kernel Pipelining Co-Design for Asymmetric Hardware Scaling (Full Paper Translation)](./notes/inference/FlashAttention-4_en.md)

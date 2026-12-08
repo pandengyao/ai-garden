@@ -36,3 +36,6 @@
 
 - [FlashAttention-2：通过更好的并行与工作划分加速注意力（通俗解读）](./FlashAttention-2.md) · 2023-07-17
   - FlashAttention 只用到 A100 理论算力的 25–40%，瓶颈在 GPU 上的工作划分。FlashAttention-2 推迟 softmax 归一化、只存 logsumexp，以减少非矩阵乘法运算；沿序列长度并行，以填满 SM；warp 改按 Q 切分，免去共享内存同步。结果比 FlashAttention 快约 2 倍，前向最高达到理论峰值的 73%，GPT 风格模型训练最高 225 TFLOPs/s（MFU 72%），收益集中在 8k 长上下文。笔记还列出论文 v1 的几处笔误，其中在线 softmax 的重缩放系数多了一个求逆，已对照官方 kernel 核对。
+
+- [FlashAttention：具备 IO 感知的快速且内存高效的精确注意力（通俗解读）](./FlashAttention.md) · 2022-05-27
+  - 注意力的瓶颈是显存读写，不是浮点运算：标准实现要把 $`N \times N`$ 的中间矩阵在显存里搬三趟。FlashAttention 用分块、在线 softmax 和重计算把它留在片上，运算次数反而多了 13%，显存读写降到约 1/9，实测快 5.7 倍，而且结果精确、不是近似。省下的内存让上下文从 1K 加到 4K，困惑度改善 0.7 的同时仍比 Megatron 快 30%，并首次在 Path-X（16K）上超过随机水平。笔记另给出按 IO 模型逐条复算的访问次数——头维度 128、SRAM 较小时优势会反转——以及反向关键化简的 NumPy 复算脚本和后续工作补上的下界结论。
