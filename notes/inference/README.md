@@ -25,5 +25,8 @@
 - [Mooncake: Trading Storage for Computation (FAST 2025 Full Paper Translation)](./Mooncake-KVCache-Centric-Serving_en.md) · 2025-02-25
   - Combines prefill/decoding disaggregation with global KVCache reuse: effective request fractions improve by 59%–498% on real conversation traces; global caching reaches up to 2.36 times the local hit rate and saves up to 48% of prefill computation. Includes all figures, tables, algorithms, and references, distinguishing production statistics from replay experiments.
 
+- [FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision (Full Paper Translation)](./FlashAttention-3-Fast-and-Accurate-Attention_en.md) · 2024-07-11
+  - Redesigns FlashAttention for Hopper GPUs: warp specialization gives TMA loads and WGMMA compute to separate warpgroups, pingpong scheduling and a two-stage pipeline hide softmax under asynchronous GEMMs, and FP8 uses block quantization plus Hadamard incoherent processing. On the H100, FP16 forward is 1.5–2.0 times faster than FlashAttention-2, reaching up to 740 TFLOPs/s (75% utilization), FP8 is close to 1.2 PFLOPs/s, and FP8 error is 2.6 times lower than with per-tensor quantization. Includes all figures and tables, 4 algorithms, the SASS analysis and the appendices.
+
 - [Flash-Decoding: Faster Long-Context Inference](./Flash-Decoding_en.md) · 2023-10-12
   - During inference the query length is just 1, so parallelizing over the batch doesn't fill the GPU; parallelize over the KV cache's sequence length instead, and long-sequence decoding gets up to 8x faster.

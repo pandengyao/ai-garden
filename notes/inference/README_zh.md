@@ -25,5 +25,8 @@
 - [Mooncake：以更多存储换取更少计算（FAST 2025 论文全文翻译）](./Mooncake-KVCache-Centric-Serving.md) · 2025-02-25
   - 将预填充／解码分离与全局 KVCache 复用结合：真实对话轨迹中，满足 SLO 的有效请求比例提高 59%–498%；全局缓存命中率最高为本地缓存的 2.36 倍，预填充计算时间最多减少 48%。含全部图表、算法和参考文献，区分生产统计与回放实验。
 
+- [FlashAttention-3：借助异步与低精度实现快速且精确的注意力（论文全文翻译）](./FlashAttention-3-Fast-and-Accurate-Attention.md) · 2024-07-11
+  - 针对 Hopper GPU 重新设计 FlashAttention：warp 特化把 TMA 加载和 WGMMA 计算分给不同 warpgroup，乒乓调度和两级流水线把 softmax 藏在异步 GEMM 之下，FP8 用分块量化加 Hadamard 非相干处理。H100 上 FP16 前向比 FlashAttention-2 快 1.5–2.0 倍、最高 740 TFLOPs/s（75% 利用率），FP8 接近 1.2 PFLOPs/s，FP8 误差比逐张量量化低 2.6 倍。含全部图表、4 个算法、SASS 分析和附录。
+
 - [Flash-Decoding: 长上下文推理加速](./Flash-Decoding.md) · 2023-10-12
   - 推理时 Query Length 只有 1，Batch 维度并行不起来；那就去并行 KV Cache 的序列长度维度，长序列解码最高快 8 倍。
