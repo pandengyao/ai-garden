@@ -33,3 +33,6 @@
 
 - [Flash-Decoding: 长上下文推理加速](./Flash-Decoding.md) · 2023-10-12
   - 推理时 Query Length 只有 1，Batch 维度并行不起来；那就去并行 KV Cache 的序列长度维度，长序列解码最高快 8 倍。
+
+- [FlashAttention-2：通过更好的并行与工作划分加速注意力（通俗解读）](./FlashAttention-2.md) · 2023-07-17
+  - FlashAttention 只用到 A100 理论算力的 25–40%，瓶颈在 GPU 上的工作划分。FlashAttention-2 推迟 softmax 归一化、只存 logsumexp，以减少非矩阵乘法运算；沿序列长度并行，以填满 SM；warp 改按 Q 切分，免去共享内存同步。结果比 FlashAttention 快约 2 倍，前向最高达到理论峰值的 73%，GPT 风格模型训练最高 225 TFLOPs/s（MFU 72%），收益集中在 8k 长上下文。笔记还列出论文 v1 的几处笔误，其中在线 softmax 的重缩放系数多了一个求逆，已对照官方 kernel 核对。

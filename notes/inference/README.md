@@ -33,3 +33,6 @@
 
 - [Flash-Decoding: Faster Long-Context Inference](./Flash-Decoding_en.md) · 2023-10-12
   - During inference the query length is just 1, so parallelizing over the batch doesn't fill the GPU; parallelize over the KV cache's sequence length instead, and long-sequence decoding gets up to 8x faster.
+
+- [FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning (Plain-Language Explainer)](./FlashAttention-2_en.md) · 2023-07-17
+  - FlashAttention used only 25–40% of the A100's theoretical compute, and the bottleneck was how work is divided on the GPU. FlashAttention-2 delays the softmax normalization and stores only the logsumexp, to cut non-matmul operations; parallelizes over sequence length, to fill the SMs; and splits warps by Q, removing shared-memory synchronization. The result is about 2 times faster than FlashAttention, with the forward pass reaching up to 73% of theoretical peak and GPT-style training up to 225 TFLOPs/s (72% MFU), with the gains concentrated at 8k long context. The note also lists several typos in v1 of the paper, including an extra inverse on the online-softmax rescaling factor, checked against the official kernel.

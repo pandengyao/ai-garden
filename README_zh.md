@@ -13,7 +13,7 @@
 | [智能体](./notes/agent/README_zh.md) | Agent harness 调研 · MCP 入门 |
 | [蒸馏](./notes/distillation/README_zh.md) | on-policy 蒸馏（OPD）与 on-policy 自蒸馏（OPSD）：季度论文调研、博客与论文全文翻译、单篇论文通俗解读 |
 | [基础概念](./notes/fundamentals/README_zh.md) | 位置编码图解 · 熵、交叉熵与 KL 散度 |
-| [推理优化](./notes/inference/README_zh.md) | Mooncake 与 KVCache 复用 · DeepSeek V4.1 Flash 线上部署 · FlashAttention-3 与 FlashAttention-4 · Flash-Decoding |
+| [推理优化](./notes/inference/README_zh.md) | Mooncake 与 KVCache 复用 · DeepSeek V4.1 Flash 线上部署 · FlashAttention-2、FlashAttention-3 与 FlashAttention-4 · Flash-Decoding |
 | [模型 API](./notes/llm_api/README_zh.md) | 免费与低价大模型 API 的额度、价格与接入 |
 | [多模态](./notes/multimodal/README_zh.md) | 免费与低价 TTS 和文生图 · Gemini 3 Pro Image |
 | [缩放规律](./notes/scaling_laws/README_zh.md) | Kaplan、Chinchilla，以及微调与蒸馏的缩放规律 |
@@ -24,6 +24,7 @@
 
 日期为收录日期。
 
+- 2026-12-08 · 推理优化：[FlashAttention-2：通过更好的并行与工作划分加速注意力（通俗解读）](./notes/inference/FlashAttention-2.md)
 - 2026-12-08 · 推理优化：[FlashAttention-3：借助异步与低精度实现快速且精确的注意力（论文全文翻译）](./notes/inference/FlashAttention-3-Fast-and-Accurate-Attention.md)
 - 2026-12-08 · 推理优化：[FlashAttention-4：面向非对称硬件扩展的算法与内核流水线协同设计（论文全文翻译）](./notes/inference/FlashAttention-4.md)
 - 2026-11-28 · 推理优化：[SGLang 和 Mooncake 的 KV Cache 机制：存储层级、数据流转、淘汰、传输与调度](./notes/inference/SGLang-Mooncake-KVCache-Mechanisms.md)
