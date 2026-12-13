@@ -4,8 +4,8 @@
 
 [← Back to home](../../README.md)
 
-- [W4AFP8 Inference for DeepSeek-R1: From Expert Quantization to DeepEP](./DeepSeek-R1-W4AFP8_en.md) · 2026-12-13
-  - SGLang’s W4AFP8 path illustrates why valid rows determine work while physical strides determine addresses.
+- [Implementing W4AFP8 Inference for DeepSeek-R1 in SGLang](./DeepSeek-R1-W4AFP8_en.md) · 2026-12-13
+  - A byte count for one expert and a trace through the two grouped GEMMs in SGLang #9598 explain how DeepEP layout affects addressing and work.
 
 - [KV Cache Mechanisms in SGLang and Mooncake: Storage Tiers, Data Movement, Eviction, Transfer and Scheduling](./SGLang-Mooncake-KVCache-Mechanisms_en.md) · 2026-11-28
   - SGLang HiCache plus Mooncake gives 4 tiers end to end: GPU memory, local host memory, the Mooncake distributed memory pool and the Mooncake disk tier; SGLang itself sees only 3, with the disk tier inside L3. The note follows a KV entry through capacity sizing, the radix tree, L3 keys and cross-instance sharing, when and how data moves between tiers, eviction, compute-transfer overlap, and scheduling, deployment and monitoring. Key findings: the default key carries the TP rank but not the TP size, so MHA instances with different TP sharing one L3 can read wrong KV, and stale KV is still hit after a weight update. Every claim was checked against SGLang `0d311f2508` and Mooncake `ab259557`.

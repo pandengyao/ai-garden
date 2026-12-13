@@ -24,10 +24,10 @@ Notes are grouped into topic folders. Each topic has an index page that lists al
 
 Dates are when the notes were added.
 
-- 2026-12-13 · Agents: [Which Tokens Should Train the Model After a Partial Rollout?](./notes/agent/LoongSage-Partial-Rollout_en.md)
+- 2026-12-13 · Agents: [Which Tokens Count Toward the Loss After a Partial Rollout?](./notes/agent/LoongSage-Partial-Rollout_en.md)
 - 2026-12-13 · Agents: [Token-In, Token-Out in Multi-Turn RL: When to Reuse a Prefix](./notes/agent/LoongSage-TITO_en.md)
-- 2026-12-13 · Fundamentals: [Training-Side EPLB: Who Owns the Gradient?](./notes/fundamentals/Training-Side-EPLB_en.md)
-- 2026-12-13 · Inference: [W4AFP8 Inference for DeepSeek-R1: From Expert Quantization to DeepEP](./notes/inference/DeepSeek-R1-W4AFP8_en.md)
+- 2026-12-13 · Fundamentals: [Training-Side MoE Load Balancing: Expert Replication, Gradient Reduction and Optimizer State](./notes/fundamentals/Training-Side-EPLB_en.md)
+- 2026-12-13 · Inference: [Implementing W4AFP8 Inference for DeepSeek-R1 in SGLang](./notes/inference/DeepSeek-R1-W4AFP8_en.md)
 - 2026-12-08 · Inference: [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness (Plain-Language Explainer)](./notes/inference/FlashAttention_en.md)
 - 2026-12-08 · Inference: [FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning (Plain-Language Explainer)](./notes/inference/FlashAttention-2_en.md)
 - 2026-12-08 · Inference: [FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision (Full Paper Translation)](./notes/inference/FlashAttention-3-Fast-and-Accurate-Attention_en.md)

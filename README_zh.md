@@ -26,8 +26,8 @@
 
 - 2026-12-13 · 智能体：[长轨迹跨过权重更新后，哪些 token 还该训练？](./notes/agent/LoongSage-Partial-Rollout.md)
 - 2026-12-13 · 智能体：[多轮 RL 中的 TITO：何时复用前缀，何时重新分段？](./notes/agent/LoongSage-TITO.md)
-- 2026-12-13 · 基础概念：[训练侧 EPLB：让专家搬家之后，梯度归谁？](./notes/fundamentals/Training-Side-EPLB.md)
-- 2026-12-13 · 推理优化：[DeepSeek-R1 的 W4AFP8 推理：从专家量化到 DeepEP](./notes/inference/DeepSeek-R1-W4AFP8.md)
+- 2026-12-13 · 基础概念：[训练侧 MoE 负载均衡：专家复制、梯度归并与优化器状态](./notes/fundamentals/Training-Side-EPLB.md)
+- 2026-12-13 · 推理优化：[在 SGLang 中实现 DeepSeek-R1 W4AFP8 推理：量化、Grouped GEMM 与 DeepEP](./notes/inference/DeepSeek-R1-W4AFP8.md)
 - 2026-12-08 · 推理优化：[FlashAttention：具备 IO 感知的快速且内存高效的精确注意力（通俗解读）](./notes/inference/FlashAttention.md)
 - 2026-12-08 · 推理优化：[FlashAttention-2：通过更好的并行与工作划分加速注意力（通俗解读）](./notes/inference/FlashAttention-2.md)
 - 2026-12-08 · 推理优化：[FlashAttention-3：借助异步与低精度实现快速且精确的注意力（论文全文翻译）](./notes/inference/FlashAttention-3-Fast-and-Accurate-Attention.md)

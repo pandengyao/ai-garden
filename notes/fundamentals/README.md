@@ -4,8 +4,8 @@
 
 [← Back to home](../../README.md)
 
-- [Training-Side EPLB: Who Owns the Gradient?](./Training-Side-EPLB_en.md) · 2026-12-13
-  - A two-device example shows how a temporary replica shares work and why its gradients must return to the same logical expert.
+- [Training-Side MoE Load Balancing: Expert Replication, Gradient Reduction and Optimizer State](./Training-Side-EPLB_en.md) · 2026-12-13
+  - A runnable two-rank example traces gradients from a temporary replica to its owner and shows what must move when ownership changes.
 
 - [LLM Positional Encoding: An Illustrated Guide from Intuition to RoPE](./LLM-Positional-Encoding-Illustrated_en.md) · 2026-11-06
   - Eight original figures explain token order, positional injection points, sinusoidal frequencies, relative offsets, RoPE, ALiBi, position interpolation, and the KV cache. Hand-calculable vector and attention examples clarify translation invariance with fixed content and the limits of context extension.

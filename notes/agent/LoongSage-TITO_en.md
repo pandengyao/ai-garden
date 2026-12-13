@@ -2,28 +2,64 @@
 
 [中文](./LoongSage-TITO.md) | English
 
-- **Source**: [LoongSage paper, Section 4.1](https://arxiv.org/html/2610.16352v3)
+- **Source**: [LoongSage paper, Section 4.1](https://arxiv.org/html/2610.16352v3) · [AgentFlow parser](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/coda/agentflow/router/parser.py)
 - **Research date**: 2026-12-13
-- **Scope**: Text trajectories, tool calls and context compaction in AgentFlow.
 
-Imagine an agent making a tool call. The harness parses the arguments and changes some whitespace when it serializes the JSON back into the conversation. The tool behaves identically. Rendering and tokenizing the entire transcript again for training can still change the sequence. Even if the lengths happen to match, a recorded log probability may now refer to a different token.
+A [LoongSage regression test](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/tests/ut/agentflow/test_parser.py#L1455-L1497) turns on a single space in the arguments of a tool call.
 
-Token-In, Token-Out (TITO) preserves the IDs consumed and produced by inference. For each sampled action, training needs to check both the token at that position and the visible prefix preceding it. A different prefix changes the conditioning of the probability even when the action stays the same.
+```text
+stored    {"filePath": "/a.go"}
+echoed    {"filePath":"/a.go"}
+```
 
-## A subtle branch in the parser
+The server saved the first line. The client sent the second back along with the tool result. The path and the call are identical. A string comparison would report a history rewrite, potentially opening a new Segment after every tool call and turning one continuous chain of reasoning into several training examples.
 
-The [input parser](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/coda/agentflow/router/parser.py#L649-L744) compares normalized message histories. Consider the main trajectory and leave subagent forks aside.
+When working on Token-In, Token-Out (TITO) in LoongSage, I cared most about which tokens the next inference call would actually extend. Here both strings identify the same call. Only the sampling record tells us which tokens the model generated.
 
-| Incoming request | History prefix | Action |
-| --- | --- | --- |
-| Tool result appended to history | Matches | Keep existing IDs and encode the delta |
-| A request to summarize is appended | Matches | Generate the summary in the current segment |
-| The next turn replaces history with the summary | Mismatch | Open a segment and encode the replacement context |
+## Two representations of one message
 
-When generating a summary, the model can still see the old conversation. When using it, the old conversation may be gone. Concatenating both segments for training could expose later answers to information absent at sampling time. [Two adjacent tests](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/tests/ut/agentflow/test_parser.py#L1402-L1454) show that even a request marked `compaction` continues the current segment if the history still matches.
+AgentFlow [normalizes tool arguments into mappings](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/coda/agentflow/router/parser.py#L1137-L1188) and checks whether the incoming request begins with the active Segment’s entire history. The space disappears in this comparison. By default, changing an argument’s value still matters. For specific clients that rewrite past arguments, the comparison can ignore those arguments. [Two adjacent tests](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/tests/ut/agentflow/test_parser.py#L1532-L1567) cover the distinction.
 
-## Why lengths alone are insufficient
+On a match, the [continuation path](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/coda/agentflow/router/parser.py#L812-L848) takes the stored IDs of the active Segment and encodes only the new messages. The client’s reserialized JSON never needs to go back through the tokenizer. Normalization identifies the old message. The stored IDs determine the prefix the model sees. I’ll stick to the main text trajectory here.
 
-The [trajectory store](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/coda/agentflow/trajectory_store.py#L240-L299) uses separate coordinates for the full sequence and the response region. In a toy example, the prompt takes 3 tokens, the first reply 2, the tool result 2 and the next reply 1. The last token has zero-based index 7 in the full sequence and 4 in response space. Dropping the tool positions before counting shifts the index.
+This is why comparing token counts alone misses a class of errors. In [PPO](https://arxiv.org/abs/1707.06347), let $`s_t`$ be the prefix at sampling time and $`a_t`$ the next token. Both terms of the policy ratio must refer to that same action and history.
 
-I would locate the first divergent action and inspect its segment, visible prefix, token ID and loss mask. Tool output remains in context and normally carries no policy loss. Once these checks pass, compare log probabilities under identical weights. TITO addresses sequence alignment. Quantization, kernels and expert routing can still introduce numerical differences.
+```math
+r_t=\frac{\pi_\theta(a_t\mid s_t)}
+              {\pi_{\mathrm{old}}(a_t\mid s_t)}
+```
+
+Even if the action ID survives, rendering the history again may give the numerator a different prefix $`\tilde s_t`$. Suppose the same policy assigns the token probability 0.2 under the original prefix and 0.3 under the reconstructed one. The apparent ratio is already 1.5 before any weight update. These illustrative probabilities describe the conditioning error. The JSON test checks segmentation.
+
+## Writing a summary and using it happen a turn apart
+
+[Two more tests](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/tests/ut/agentflow/test_parser.py#L1402-L1454) exercise opposite sides of the boundary. One explicitly sets `request_kind="compaction"` and stays in the current Segment. The other supplies no such label and opens a new one.
+
+```text
+Segment 0
+  [history] [summarize] -> [summary]
+                              |
+                       client rewrites history
+                              v
+Segment 1
+  [summary as prompt] [continue] -> [answer]
+```
+
+To write the summary the model reads the original text. Appending a summarization instruction keeps the prefix intact. On the next turn the client replaces the conversation with its summary, so the model sees only the compacted context. The [parser](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/coda/agentflow/router/parser.py#L649-L744) opens a Segment, records its parent and encodes the new request afresh. The parent link records where the summary came from. Feeding the parent’s full text back to the model would undo the compaction.
+
+## Why count the summary in the loss only when it is generated?
+
+Shrink the diagram to a case we can check by hand. The first prompt takes 3 tokens and the summary takes 2. The rebuilt prompt takes 4 tokens and the final answer takes 1. Set aside additional training filters.
+
+| Content | Full sequence | Response space | Mask on write |
+| --- | --- | --- | --- |
+| Initial prompt | [0, 3) | — | — |
+| Generated summary | [3, 5) | [0, 2) | 1 1 |
+| New prompt containing the summary | [5, 9) | [2, 6) | 0 0 0 0 |
+| Answer | [9, 10) | [6, 7) | 1 |
+
+Why does the last row start at response index 6? [When the trajectory is written](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/coda/agentflow/router/parser.py#L1440-L1500), only the initial prompt sits outside response space. Later tool results and rebuilt prompts occupy slots with mask 0, placeholder log probability 0 and weight version −1. Dropping those four slots prematurely shifts the answer from response index 6 to 2.
+
+At [training batch assembly](https://github.com/baidu-baige/LoongSage/blob/f9c10dbb0ddf0ba25d54dcd09d848d9d1f97251e/coda/data_factory/data_processor.py#L156-L185), each trainable Segment gets its own row. Row two takes `[5:10]` from the full token array and only `[6:7]` from the response masks and rollout log probabilities. The model uses four prompt tokens to predict the answer. The summary incurs no second generation loss.
+
+If log probabilities diverge on the first turn after compaction, I start at that last slice and work backwards. Matching answer IDs and array lengths still cannot establish that training and sampling used the same history.

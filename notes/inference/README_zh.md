@@ -4,8 +4,8 @@
 
 [← 返回首页](../../README_zh.md)
 
-- [DeepSeek-R1 的 W4AFP8 推理：从专家量化到 DeepEP](./DeepSeek-R1-W4AFP8.md) · 2026-12-13
-  - 从 SGLang 的 W4AFP8 改动看，专家有效行数和物理步长如何分别决定计算量与地址。
+- [在 SGLang 中实现 DeepSeek-R1 W4AFP8 推理：量化、Grouped GEMM 与 DeepEP](./DeepSeek-R1-W4AFP8.md) · 2026-12-13
+  - 沿着 SGLang #9598 核算一个专家的权重开销，追踪 DeepEP 两种布局下的地址、有效行数和两次分组 GEMM。
 
 - [SGLang 和 Mooncake 的 KV Cache 机制：存储层级、数据流转、淘汰、传输与调度](./SGLang-Mooncake-KVCache-Mechanisms.md) · 2026-11-28
   - SGLang HiCache 加 Mooncake 端到端共 4 级：GPU 显存、本机 Host 内存、Mooncake 分布式内存池、Mooncake 盘层；SGLang 只认 3 层，盘层属于 L3 内部。笔记按 KV 的一生梳理容量估算、前缀树、L3 的 key 与跨实例共享、各级之间何时搬和怎么搬、淘汰、计算与传输的重叠，以及调度、部署和监控。关键结论：默认 key 只带 TP rank、不带 TP 大小，MHA 模型 TP 不同的实例共用 L3 可能读到错误的 KV；权重更新后旧 KV 也会被命中。所有说法按 SGLang `0d311f2508`、Mooncake `ab259557` 核对过。
