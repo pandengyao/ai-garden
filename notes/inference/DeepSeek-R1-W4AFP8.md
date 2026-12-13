@@ -5,11 +5,11 @@
 - **原文链接**: [SGLang #9598](https://github.com/sgl-project/sglang/pull/9598) · [代码改动](https://github.com/sgl-project/sglang/pull/9598/files) · [AWQ](https://arxiv.org/abs/2306.00978)
 - **调研日期**: 2026-12-13
 
-在 SGLang 里给 DeepSeek-R1 接入 DeepEP 的 low_latency 路径时，我需要改一个看似理所当然的计算。前一个专家处理了 3 行激活，下一个专家从第几行开始读？
+我给 DeepSeek-R1 接 SGLang 的 DeepEP low_latency 路径时，得先算清第二个专家的起始地址。第一个专家收到了 3 行激活，第二个该从第几行开始读？
 
 按专家紧密排好，一行接一行，从 0 数起，答案是 3。换成每个专家预留 4 行的接收缓冲区，答案就变成 4。第一个专家的矩阵乘法仍然只做 3 行。若把这两个数合成一个参数，选 3 会读错地址，选 4 又把填充算进了矩阵乘法。
 
-我在 [#9598](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L280-L396) 把普通专家并行、DeepEP normal 和 low_latency 三条路径接到 `W4AFp8MoEMethod.apply`。下面用这次提交的代码，从一个专家占多少字节，一直追到 GPU 为第二个专家准备的指针。
+我在 [#9598](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L280-L396) 里把普通专家并行、DeepEP normal 和 low_latency 三条路径接到了 `W4AFp8MoEMethod.apply`。三条路径共用一份量化权重，区别在于路由后的激活怎么排。
 
 ## 一个路由专家有多大
 
@@ -37,7 +37,9 @@ XW^\top=(XD^{-1})(WD)^\top.
 
 一旦把 $`WD`$ 换成分组量化后再还原的近似值，等式就有了误差。某一输入通道的权重误差会被该通道的激活放大，这正是 [AWQ](https://arxiv.org/abs/2306.00978) 利用校准激活统计寻找缩放的原因。放大某一列也可能拉大它所在组的量化步长，牺牲同组其他权重的精度。只看权重幅度，很难判断这个交换是否值得。
 
-到推理端，代码里还会遇到两种 scale。上式的 $`D`$ 用来解释校准时的通道变换。内核另外要知道每组 INT4 权重的还原比例，以及每次 GEMM 的 FP8 激活缩放。沿着 [加载代码](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L124-L190) 看最清楚。
+每个权重多留一位，精度能好多少？[AWQ 论文表 5](https://arxiv.org/html/2306.00978v5#S5.T5) 在 Mixtral-8x7B-Instruct-v0.1 上测了 WikiText-2 困惑度。FP16 基线为 5.94，每 128 个权重一组时，INT3 为 6.52，INT4 为 6.05。多一位让困惑度降了 0.47。这个实验只量化权重，DeepSeek-R1 这条路径还要单独检查两次 FP8 激活量化引入的误差。
+
+沿着[加载代码](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L124-L190)往下读，还会碰到另外两种 scale。上式的 $`D`$ 描述校准时的通道变换。推理内核需要每组 INT4 权重的还原比例，以及每次 GEMM 的 FP8 激活缩放。
 
 令本地专家数为 E，暂用 O、I 表示一层投影的输出和输入宽度。两个 INT4 值装进一个字节，所以 `torch.int8` 容器的形状是 `[E, O, I/2]`。Gate 和 Up 合在一起，O 为 2N，I 为 K。换到 Down，O 为 K，I 为 N。
 
@@ -83,7 +85,7 @@ slotted  A0  A1  A2   .  B0   .   .   .
 
 ## 两次 GEMM，哪个维度跟着路由走？
 
-有个读代码时容易跟丢的变量。low_latency 调用方把 [masked_m 传进来](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L365-L396)，到了公共函数，这个位置的形参却叫 `local_topk_ids`。顺着它再往下走，[Triton 辅助算子](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/ep_moe/kernels.py#L1368-L1402)按专家编号取出一个有效行数，写进两份 `problem_sizes` 的第二列。
+在 low_latency 路径上，调用方传入的 [`masked_m`](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L365-L396) 到了公共函数里叫 `local_topk_ids`。这里按专家编号索引它，每个值是该专家的有效行数。[Triton 辅助算子](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/ep_moe/kernels.py#L1368-L1402)把这个数写入两份 `problem_sizes` 的第二列。
 
 | 投影 | 从激活一侧看的矩阵乘法 | 内核收到的三元组 |
 | --- | --- | --- |
@@ -92,9 +94,17 @@ slotted  A0  A1  A2   .  B0   .   .   .
 
 第一列放输出宽度，是因为[这里的 CUTLASS 接口](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/sgl-kernel/csrc/moe/cutlass_moe/w4a8/w4a8_grouped_mm_c3x.cuh#L181-L200)按 N、M、K 的顺序接收问题尺寸。[两次矩阵乘法之间](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/cutlass_w4a8_moe.py#L230-L267)，`silu_and_mul` 把 2N 宽的结果合成 N 宽，再用第二个激活 scale 量化到 FP8，交给 Down。有效行数沿用，输入宽度和权重布局都变了。
 
-这也是为什么我会专门检查第一位专家恰好收到 0 行、第二位收到 1 行的情形。紧密布局里第二位从第 0 行开始，固定槽位里仍然从第 M 行开始。若测试总让每位专家填满槽位，两套地址公式完全相等，写错了也测不出来。
+检查地址有个很小的用例。让 A 收到 0 行，B 收到 1 行。紧密布局中 B 从第 0 行开始，固定槽位中 B 从第 M 行开始。把槽位全填满反倒测不出这个错误，两种公式会算出完全相同的地址。
 
-## 单机 H20 上的 40%
+有效行数能约束 GEMM 的问题尺寸，至于其余算子是否跳过填充，得另看调用参数。设本地有 $`E`$ 个专家，接收缓冲区里有效行的比例是
+
+```math
+\rho=\frac{\sum_{i=0}^{E-1} m_i}{EM}.
+```
+
+开头的例子只填了 4/8。这个版本的[输入 FP8 量化](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/cutlass_w4a8_moe.py#L190-L205)和[两次 GEMM 之间的激活与再量化](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/cutlass_w4a8_moe.py#L246-L251)接收完整张量，调用处都没传 `masked_m`。要量出填充的代价，可以固定每个专家的有效行数，只增大槽位容量 M，分开计时这些算子和 GEMM。光凭 50% 的填充率推不出 GPU 利用率。
+
+## H20 单机对比与 PR 里的三套配置
 
 在我做的 DeepSeek-R1 单机 H20 对比中，W4AFP8 相对 FP8 的解码吞吐提高约 40%，专家权重显存占用降低约 50%。[PR 里的三套启动命令](https://github.com/sgl-project/sglang/pull/9598)提供了复查各条代码路径的入口。它们的服务参数并不相同。
 
@@ -106,13 +116,6 @@ slotted  A0  A1  A2   .  B0   .   .   .
 
 请求上限无法告诉我们每步实际合批了多少条序列，上下文上限也给不出输入输出长度分布。PR 中精度回归检查的基线是已有的 [W4AFP8 EP 实现](https://github.com/sgl-project/sglang/pull/7762)。这几条命令不足以复现前面那组相对 FP8 的吞吐数据。
 
-可以反过来算一笔预算。在每步输出 token 数固定的理想模型里，令 $`f`$ 表示原步时中可随专家权重字节数减半的部分，其他时间保持不变。吞吐达到 1.4 倍要求
-
-```math
-\frac{1}{1-f+f/2}=1.4
-\quad\Longrightarrow\quad f=\frac{4}{7}.
-```
-
-4/7 是由假设反推的比例，不能当成 H20 上的性能剖析结果。实际系统里，省下的显存可能让更多请求同时驻留，激活量化、权重解包和跨卡通信也都占时间。若要判断收益究竟来自哪里，我会先固定每步的序列数、长度和路由，比较两次 GEMM 连同量化与重排的耗时，再放开并发上限看整机吞吐。前一个实验能看出同一批工作省了多少时间，后一个才能看到多装进来的请求值多少。
+要把算子提速和显存余量带来的收益分开，复测时可以先固定每步的序列数、长度和路由，比较同一批 token 经过重排、量化和两次 GEMM 的总耗时。再放开并发限制，记录实际驻留的序列数和每秒解码 token 数。只有第二轮能观察到省下的显存是否让更多请求同时跑了起来。
 
 本文讨论的 #9598 已关闭，其他开发者提交的 [normal 路径](https://github.com/sgl-project/sglang/pull/8247#issuecomment-3258884128)和 [low_latency 路径](https://github.com/sgl-project/sglang/pull/8464#issuecomment-3258885234)合入了主线，两处讨论都记录了对部分改动的借鉴。本文源码链接固定在我提交的版本，方便逐行核对。

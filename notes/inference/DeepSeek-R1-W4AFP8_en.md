@@ -5,11 +5,11 @@
 - **Source**: [SGLang #9598](https://github.com/sgl-project/sglang/pull/9598) · [Code changes](https://github.com/sgl-project/sglang/pull/9598/files) · [AWQ](https://arxiv.org/abs/2306.00978)
 - **Research date**: 2026-12-13
 
-While adding DeepEP low_latency support for DeepSeek-R1 in SGLang, I had to revisit a seemingly obvious calculation. If one expert processes three rows of activations, where does the next expert start reading?
+When I wired up DeepEP’s low_latency path for DeepSeek-R1 in SGLang, I needed the starting address of the second expert’s input. If the first expert receives three rows of activations, which row should the second read first?
 
 In a packed buffer the answer is row 3, counting from zero. Reserve four rows per expert in the receive buffer and the answer becomes row 4. The first expert’s matrix multiplication still has only three rows of work. Use a single number for both and 3 gives the wrong address while 4 includes padding in the multiplication.
 
-In [#9598](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L280-L396) I brought standard expert parallelism, DeepEP normal and low_latency together in `W4AFp8MoEMethod.apply`. I’ll follow that revision from the bytes stored for one expert to the pointer the GPU prepares for the next.
+In [#9598](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L280-L396) I connected standard expert parallelism, DeepEP normal and low_latency to `W4AFp8MoEMethod.apply`. All three paths use the same quantized weight layout. They differ in how they arrange the routed activations.
 
 ## Counting bytes for one routed expert
 
@@ -37,7 +37,9 @@ XW^\top=(XD^{-1})(WD)^\top.
 
 Replace $`WD`$ with its group-quantized and reconstructed approximation and the equality acquires an error. An input channel’s activation amplifies the corresponding weight error. This motivates [AWQ’s](https://arxiv.org/abs/2306.00978) use of calibration activations to select channel scales. Enlarging a column can also coarsen the quantization step for its group, hurting neighboring weights. Weight magnitudes alone reveal little about that trade-off.
 
-At inference two more kinds of scale appear. The $`D`$ above describes the channel transformation at calibration. The kernel also needs a reconstruction scale for each group of INT4 weights and an FP8 activation scale for each GEMM. The distinction is visible in the [loader](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L124-L190).
+What does one more bit buy on an MoE model? [Table 5 of AWQ](https://arxiv.org/html/2306.00978v5#S5.T5) reports WikiText-2 perplexity on Mixtral-8x7B-Instruct-v0.1. The FP16 baseline scores 5.94. With groups of 128 weights, moving from INT3 to INT4 brings perplexity down from 6.52 to 6.05, a drop of 0.47. That experiment quantizes weights only. The DeepSeek-R1 path also needs a check on the error from its two FP8 activation quantizations.
+
+The [loader](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L124-L190) handles two more kinds of scale. The matrix $`D`$ above describes the channel transformation at calibration time. At inference the kernel needs a dequantization scale for each group of INT4 weights and an FP8 activation scale for each GEMM.
 
 Write E for the local expert count and O and I for a projection’s output and input widths. Two INT4 values fit in one byte, so the `torch.int8` container has shape `[E, O, I/2]`. The fused Gate and Up projection has O equal to 2N and I equal to K. Down has O equal to K and I equal to N.
 
@@ -83,7 +85,7 @@ The [CUDA group-address helper](https://github.com/sgl-project/sglang/blob/2da3b
 
 ## Which dimension changes with routing?
 
-One argument is particularly easy to lose track of. The low_latency caller [passes masked_m](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L365-L396) into a shared function whose parameter in that slot is named `local_topk_ids`. Follow it one more call and the [Triton helper](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/ep_moe/kernels.py#L1368-L1402) reads one valid row count per expert and writes it into the second column of both `problem_sizes` arrays.
+On the low_latency path, the caller passes [`masked_m`](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/quantization/w4afp8.py#L365-L396) into a parameter named `local_topk_ids`. Here the array is indexed by expert and holds a valid row count for each. The [Triton helper](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/ep_moe/kernels.py#L1368-L1402) writes that count into the second column of both `problem_sizes` arrays.
 
 | Projection | Multiplication viewed from the activations | Kernel tuple |
 | --- | --- | --- |
@@ -92,9 +94,17 @@ One argument is particularly easy to lose track of. The low_latency caller [pass
 
 Output width comes first because [this CUTLASS interface](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/sgl-kernel/csrc/moe/cutlass_moe/w4a8/w4a8_grouped_mm_c3x.cuh#L181-L200) accepts problem sizes in N, M, K order. [Between the multiplications](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/cutlass_w4a8_moe.py#L230-L267), `silu_and_mul` combines the 2N-wide result into N columns. The second activation scale quantizes it to FP8 for Down. The valid row count carries through while input width and weight layout change.
 
-That makes zero rows for the first expert and one row for the second a useful test. The second starts at row zero in the packed layout and still starts at row M with fixed slots. Fill every slot to capacity in every test and the two address formulas agree exactly. A bug can pass unnoticed.
+A small test catches an indexing error here. Give A zero rows and B one. B starts at row zero in a packed buffer and at row M in a slotted buffer. A test that fills every slot would miss the bug because the two address formulas then agree.
 
-## Interpreting the 40% on one H20 node
+The valid row counts limit the GEMM problem sizes. To see how other kernels might handle padding, look at their arguments. With $`E`$ local experts, the fraction of receive-buffer rows carrying data is
+
+```math
+\rho=\frac{\sum_{i=0}^{E-1} m_i}{EM}.
+```
+
+In the opening example only 4/8 rows carry data. This revision passes full tensors to [input FP8 quantization](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/cutlass_w4a8_moe.py#L190-L205) and to [activation and requantization between GEMMs](https://github.com/sgl-project/sglang/blob/2da3b2ada0f002dc4f940c233aea560c4b29a21d/python/sglang/srt/layers/moe/cutlass_w4a8_moe.py#L246-L251). Neither call site passes `masked_m`. To measure the cost of padding, keep each expert’s valid row count fixed, increase only the slot capacity M, and time these kernels separately from the GEMMs. A half-full buffer tells us little about GPU utilization on its own.
+
+## The H20 result and the three launch configurations
 
 In my single-node H20 comparison with DeepSeek-R1, W4AFP8 improved decode throughput by about 40% over FP8 and reduced expert weight memory by about 50%. The [three launch commands in the PR](https://github.com/sgl-project/sglang/pull/9598) exercise different execution paths with different serving settings.
 
@@ -106,13 +116,6 @@ In my single-node H20 comparison with DeepSeek-R1, W4AFP8 improved decode throug
 
 A request cap tells us little about how many sequences actually share a decode step. A context limit says little about input and output lengths. The PR’s accuracy regression check used the earlier [W4AFP8 EP implementation](https://github.com/sgl-project/sglang/pull/7762) as its baseline. These commands alone cannot reproduce the throughput comparison against FP8.
 
-A back-of-the-envelope budget helps interpret the result. Hold output tokens per step fixed. Let $`f`$ be the fraction of baseline step time that halves with expert weight bytes and keep all other costs fixed. Reaching 1.4× throughput would require
-
-```math
-\frac{1}{1-f+f/2}=1.4
-\quad\Longrightarrow\quad f=\frac{4}{7}.
-```
-
-Four sevenths comes from the assumptions. A hardware profile would be needed to establish the actual time breakdown on H20. In a serving system, freed memory may admit more requests, and activation quantization, weight unpacking and communication all take time. To separate the effects I’d first hold sequence count, lengths and routing fixed and time both GEMMs together with quantization and reordering. Then I’d lift the concurrency cap and measure node throughput. The first experiment measures time saved on identical work. The second captures the value of admitting more requests.
+To separate kernel speed from the benefit of extra memory, I’d first fix sequence counts, lengths and routing, then time reordering, quantization and both GEMMs on identical tokens. Next I’d lift the concurrency cap and record resident sequences alongside decoded tokens per second. That second run would show whether the freed memory actually admitted more requests.
 
 For reference, #9598 was closed. Other developers submitted the merged [normal](https://github.com/sgl-project/sglang/pull/8247#issuecomment-3258884128) and [low_latency](https://github.com/sgl-project/sglang/pull/8464#issuecomment-3258885234) paths. Both discussions acknowledge using some of my changes. The source links here point to my submitted revision so the calculations can be checked against that code.
