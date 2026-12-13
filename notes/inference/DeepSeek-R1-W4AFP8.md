@@ -119,3 +119,5 @@ slotted  A0  A1  A2   .  B0   .   .   .
 要把算子提速和显存余量带来的收益分开，复测时可以先固定每步的序列数、长度和路由，比较同一批 token 经过重排、量化和两次 GEMM 的总耗时。再放开并发限制，记录实际驻留的序列数和每秒解码 token 数。只有第二轮能观察到省下的显存是否让更多请求同时跑了起来。
 
 本文讨论的 #9598 已关闭，其他开发者提交的 [normal 路径](https://github.com/sgl-project/sglang/pull/8247#issuecomment-3258884128)和 [low_latency 路径](https://github.com/sgl-project/sglang/pull/8464#issuecomment-3258885234)合入了主线，两处讨论都记录了对部分改动的借鉴。本文源码链接固定在我提交的版本，方便逐行核对。
+
+发布版的实现见[《深入 SGLang 量化架构》](./SGLang-Quantization-Architecture.md)。在 v1.0.0 的 DeepEP 低延迟专用路径中，接收端拿到带有分组 scale 的 FP8 激活，还要为第一次 GEMM 再量化一次。

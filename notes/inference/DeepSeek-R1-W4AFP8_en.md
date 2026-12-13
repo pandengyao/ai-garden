@@ -119,3 +119,5 @@ A request cap tells us little about how many sequences actually share a decode s
 To separate kernel speed from the benefit of extra memory, I’d first fix sequence counts, lengths and routing, then time reordering, quantization and both GEMMs on identical tokens. Next I’d lift the concurrency cap and record resident sequences alongside decoded tokens per second. That second run would show whether the freed memory actually admitted more requests.
 
 For reference, #9598 was closed. Other developers submitted the merged [normal](https://github.com/sgl-project/sglang/pull/8247#issuecomment-3258884128) and [low_latency](https://github.com/sgl-project/sglang/pull/8464#issuecomment-3258885234) paths. Both discussions acknowledge using some of my changes. The source links here point to my submitted revision so the calculations can be checked against that code.
+
+For the release implementation, see [Inside SGLang Quantization](./SGLang-Quantization-Architecture_en.md). In v1.0.0, the dedicated DeepEP low-latency path receives FP8 activations with group scales and requantizes them for the first GEMM.
