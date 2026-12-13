@@ -4,8 +4,8 @@
 
 [← 返回首页](../../README_zh.md)
 
-- [深入 SGLang 量化架构：从权重加载到算子执行](./SGLang-Quantization-Architecture.md) · 2026-12-13
-  - 跟踪一个 W4AFP8 专家的权重分片和 scale 重排，解释 DeepEP 低延迟路径收到 FP8 激活后为什么还要再量化。
+- [深入 SGLang 量化架构：以 W4AFP8 的权重加载与激活再量化为例](./SGLang-Quantization-Architecture.md) · 2026-12-13
+  - 同样每 128 个元素一组，为什么权重能直接用分组 scale，DeepEP 发来的 FP8 激活却要再量化？用一组 PyTorch 数据复现两次舍入的差异。
 
 - [在 SGLang 中实现 DeepSeek-R1 W4AFP8 推理：量化、Grouped GEMM 与 DeepEP](./DeepSeek-R1-W4AFP8.md) · 2026-12-13
   - 沿着 SGLang #9598 核算一个专家的权重开销，追踪 DeepEP 两种布局下的地址、有效行数和两次分组 GEMM。

@@ -4,8 +4,8 @@
 
 [← Back to home](../../README.md)
 
-- [Inside SGLang Quantization: From Weight Loading to Kernel Execution](./SGLang-Quantization-Architecture_en.md) · 2026-12-13
-  - Trace a W4AFP8 expert through tensor-parallel loading, scale interleaving and the second FP8 conversion on the DeepEP low-latency path.
+- [Inside SGLang Quantization: Weight Loading and FP8 Requantization in W4AFP8 MoE](./SGLang-Quantization-Architecture_en.md) · 2026-12-13
+  - Why the W4AFP8 kernel accepts group scales for weights but requantizes incoming FP8 activations, with a PyTorch example of double rounding.
 
 - [Implementing W4AFP8 Inference for DeepSeek-R1 in SGLang](./DeepSeek-R1-W4AFP8_en.md) · 2026-12-13
   - A byte count for one expert and a trace through the two grouped GEMMs in SGLang #9598 explain how DeepEP layout affects addressing and work.

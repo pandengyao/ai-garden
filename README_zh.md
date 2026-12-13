@@ -24,7 +24,7 @@
 
 日期为收录日期。
 
-- 2026-12-13 · 推理优化：[深入 SGLang 量化架构：从权重加载到算子执行](./notes/inference/SGLang-Quantization-Architecture.md)
+- 2026-12-13 · 推理优化：[深入 SGLang 量化架构：以 W4AFP8 的权重加载与激活再量化为例](./notes/inference/SGLang-Quantization-Architecture.md)
 - 2026-12-13 · 智能体：[长轨迹跨过权重更新后，哪些 token 还该训练？](./notes/agent/LoongSage-Partial-Rollout.md)
 - 2026-12-13 · 智能体：[多轮 RL 中的 TITO：何时复用前缀，何时重新分段？](./notes/agent/LoongSage-TITO.md)
 - 2026-12-13 · 基础概念：[训练侧 MoE 负载均衡：专家复制、梯度归并与优化器状态](./notes/fundamentals/Training-Side-EPLB.md)

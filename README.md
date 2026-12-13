@@ -24,7 +24,7 @@ Notes are grouped into topic folders. Each topic has an index page that lists al
 
 Dates are when the notes were added.
 
-- 2026-12-13 · Inference: [Inside SGLang Quantization: From Weight Loading to Kernel Execution](./notes/inference/SGLang-Quantization-Architecture_en.md)
+- 2026-12-13 · Inference: [Inside SGLang Quantization: Weight Loading and FP8 Requantization in W4AFP8 MoE](./notes/inference/SGLang-Quantization-Architecture_en.md)
 - 2026-12-13 · Agents: [Which Tokens Count Toward the Loss After a Partial Rollout?](./notes/agent/LoongSage-Partial-Rollout_en.md)
 - 2026-12-13 · Agents: [Token-In, Token-Out in Multi-Turn RL: When to Reuse a Prefix](./notes/agent/LoongSage-TITO_en.md)
 - 2026-12-13 · Fundamentals: [Training-Side MoE Load Balancing: Expert Replication, Gradient Reduction and Optimizer State](./notes/fundamentals/Training-Side-EPLB_en.md)
