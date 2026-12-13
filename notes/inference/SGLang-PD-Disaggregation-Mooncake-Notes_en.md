@@ -1,12 +1,35 @@
-# SGLang PD Disaggregation Study Notes (Mooncake Backend): Code Structure, Request Flow, Transfer Layer, Fault Tolerance and Local Testing
+# Understanding SGLang PD Disaggregation: KV Transfer, Fragmentation and Performance
 
 [中文](./SGLang-PD-Disaggregation-Mooncake-Notes.md) | English
 
 - **Compiled**: 2026-11-26
-- **Scope**: The code structure, core data structures, full flow of one request, transfer-layer details, fault handling, reading approach and local tests of SGLang PD disaggregation (separating prefill and decode) with the Mooncake backend.
+- **Scope**: KV transfers through Mooncake, comparing an isolated transfer microbenchmark with a full SGLang disaggregated prefill and decode deployment.
 - **Code versions**: [sgl-project/sglang](https://github.com/sgl-project/sglang/tree/f5149f367b8f0fd728bca44f4e77c8fc102ad803) main branch `f5149f367b` (2026-11-20), [kvcache-ai/Mooncake](https://github.com/kvcache-ai/Mooncake/tree/301261358eef0b13fa55645ccde4a988f1ca7505) main branch `30126135` (2026-11-20). Every `file:line` reference in the text points to these two commits.
 - **Test environment**: A single machine with 8 GPUs, one 400Gb/s RoCE NIC (mlx5) per GPU, model Qwen3-4B. The bandwidth and latency numbers come from this machine and do not represent cross-machine performance.
 - **Basis**: Reading the code above and the SGLang and Mooncake docs, and running the tests listed in Section 8 on the machine above.
+
+Why did moving 144 MiB of KV cache take 3.35 ms in one case and 174–224 ms in another? Both measurements used the same host, the same Mooncake build and 1024 tokens. The difference was whether free pages could be coalesced into contiguous runs on both the prefill and decode sides.
+
+## Same bytes, different transfer counts
+
+These results come from the single-host RDMA microbenchmark in Section 8. The script allocated buffers matching Qwen3-4B without loading the model. The request length and source build were fixed. Only the page layout and tokens per page varied. Timing covers the KV write call alone, excluding connection warm-up, Python address-list construction and the separate metadata write.
+
+| Layout | Tokens per page | Blocks | Time (ms) | Bandwidth (GB/s) |
+| --- | --- | --- | --- | --- |
+| Contiguous | 1, 16, 64 | 72 | 3.35 | 45 |
+| Scattered | 1 | ~69,000 | 174–224 | 0.7–0.9 |
+| Scattered | 16 | 4,200–4,500 | 4.45 | 33.9 |
+| Scattered | 64 | 1,000–1,150 | 3.67 | 41.2 |
+
+Each of the 36 layers has a K buffer and a V buffer. With contiguous storage at both ends, one descriptor per buffer gives 72 blocks. At 1 token per page with no coalescing, the upper bound is 72 × 1024 = 73,728 blocks. The scattered case approached that bound. A batched submission still has to account for each block’s address and length.
+
+## Applying the microbenchmark to a serving trace
+
+1. Read the effective page size from the logs. The `trtllm_mha` backend in the full deployment changed the default from 1 to 64. The slowest row above would be a poor predictor of serving latency.
+2. Log KV bytes, coalesced block counts and tensor parallelism (TP) at both ends. If TP differs, check for the sliced transfer path before tuning page size.
+3. Measure transfer calls and time to first token (TTFT) separately. At 16384 tokens the full deployment took 253.1 ms with TP1 on both ends and 10899.7 ms with TP1 prefill and TP2 decode. Both decode parallelism and the transfer path changed. The roughly 43-fold difference cannot be attributed to fragmentation alone.
+
+The following sections trace how one request gets its transfer addresses, then return to the measurements.
 
 For the internals of Mooncake TE itself, see the [Mooncake Transfer Engine Study Notes](./Mooncake-Transfer-Engine-Notes_en.md) (called "the TE notes" below).
 
@@ -287,7 +310,7 @@ MC_FORCE_TCP=1 $VENV/bin/python pd_transfer_sim.py --protocol tcp --page-size 64
 #### Conclusions
 
 - With contiguous pages, KV transfer comes close to NIC bandwidth (A2 in the TE notes measured 48.6 GB/s across another NIC pair).
-- Transfer speed depends mainly on the number of blocks, not the number of bytes. With page_size=1 and scattered free pages on both sides, bandwidth drops to 0.5~1.7 GB/s; with page_size at 16 or more, the block count falls by more than an order of magnitude, and bandwidth for 1024 tokens returns to 24.5~41.2 GB/s (2048 tokens not tested). Whether page_size can be raised depends on the attention backend: `trtllm_mha`, selected automatically on this machine, supports only 16, 32, 64 and 128, and the default 1 is changed to 64 (see the next subsection).
+- At fixed byte count, block count strongly influenced transfer time. The attention backend also constrains the available page sizes in a full deployment.
 - On large blocks of 64KB and up, Mooncake built from source takes 11~16% less time than pip package 0.3.11 (13~19% higher bandwidth), and on 32KB blocks (page_size=16) its bandwidth is about 38% higher; on large numbers of 2KB blocks it is about 2× slower at 1024 tokens (about 69 thousand blocks) and about 3× slower at 2048 tokens (about 110 thousand blocks), with large variation, while at 128 tokens (9,216 blocks) it is faster instead. The PD test with different TP in the next subsection confirms this; the cause was not investigated.
 
 #### TCP (`MC_FORCE_TCP=1`, 64 Tokens per Page, Contiguous Pages)
@@ -338,7 +361,7 @@ python -m sglang.benchmark.serving --backend sglang --base-url http://127.0.0.1:
 - For a comparison, both sides must see the prompt for the first time. When the same single instance gets the same prompt twice in a row, the second one hits the prefix cache and the output may differ (4 of 20 differed in the test, one of them even in the first token), so the script uses `--seed-base` to generate new inputs for each comparison group.
 - A (RDMA, both P and D TP1) vs. single-instance TP1: 20/20 identical.
 - B (TCP) vs. single-instance TP1: 16/16 identical. For comparison, the same deployment with SGLang 0.5.15.post1 + Mooncake pip package 0.3.11 gives 12/16, which matches the TCP completion-semantics problem in the previous subsection (inferred).
-- C (P TP1 → D TP2) vs. single-instance TP1: first token 20/20 identical (P computes the first token), full output 12/20 identical. In the baselines, single-instance TP1 vs. single-instance TP2 is also 12/20, and C vs. single-instance TP2 is 9/20. So the differences come from TP2's numerical error, not from transfer errors.
+- C (P TP1 → D TP2) vs. single-instance TP1: first token 20/20 identical (P computes the first token), full output 12/20 identical. In the baselines, single-instance TP1 vs. single-instance TP2 is also 12/20, and C vs. single-instance TP2 is 9/20. The result is consistent with numerical differences across TP configurations. Output agreement alone cannot rule out a transfer issue.
 
 #### Results: Single-Request TTFT (32 New Tokens, 5 Runs per Length, Median of the Last 4, in ms; 3 Runs per Length for B)
 
@@ -356,7 +379,7 @@ Interpretation:
 - At 16384 tokens it adds 93 ms (63 ms with the pip package). This KV is 2.4GB (2.25 GiB) in a single chunk, so the transfer cannot overlap with computation; at 40~45 GB/s the transfer itself is about 54~60 ms, and the rest is inferred to be waiting caused by polling and scheduling.
 - At 32768 tokens the KV is 4.8GB, yet the extra time is about the same as at 16384 tokens (92 ms, 61 ms with the pip package): with `chunked_prefill_size=16384`, the first chunk's KV was already sent while the second chunk was being computed, which shows that sending while computing works.
 - B (TCP) adds 343 ms at 4096 tokens; the KV is about 0.6GB, or about 1.8 GB/s, the same order of magnitude as the TCP bandwidth in the previous subsection.
-- C (different TP) takes 10.9 seconds at 16384 tokens, 43× A, on the `send_kvcache_slice` path: one block per token for each layer's K and V, times 2 D ranks. With the same SGLang and the pip package Mooncake it is 4.4 seconds, which shows that most of the time is spent in Mooncake handling huge numbers of small blocks, consistent with the previous subsection's finding that the source-built Mooncake is 2~3× slower on small blocks.
+- C (different TP) takes 10.9 seconds at 16384 tokens, 43× A, on the `send_kvcache_slice` path: one block per token for each layer's K and V, times 2 D ranks. With the same SGLang and the pip package Mooncake it is 4.4 seconds, consistent with the small-block overhead in the microbenchmark. Isolating each contribution requires separate timing of slicing, submission, transfer and waiting.
 
 #### Results: Throughput Load Test (random-ids, Input 4096, Output 256, 256 Requests, Max Concurrency 64)
 

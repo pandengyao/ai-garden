@@ -4,11 +4,14 @@
 
 [← Back to home](../../README.md)
 
+- [W4AFP8 Inference for DeepSeek-R1: From Expert Quantization to DeepEP](./DeepSeek-R1-W4AFP8_en.md) · 2026-12-13
+  - SGLang’s W4AFP8 path illustrates why valid rows determine work while physical strides determine addresses.
+
 - [KV Cache Mechanisms in SGLang and Mooncake: Storage Tiers, Data Movement, Eviction, Transfer and Scheduling](./SGLang-Mooncake-KVCache-Mechanisms_en.md) · 2026-11-28
   - SGLang HiCache plus Mooncake gives 4 tiers end to end: GPU memory, local host memory, the Mooncake distributed memory pool and the Mooncake disk tier; SGLang itself sees only 3, with the disk tier inside L3. The note follows a KV entry through capacity sizing, the radix tree, L3 keys and cross-instance sharing, when and how data moves between tiers, eviction, compute-transfer overlap, and scheduling, deployment and monitoring. Key findings: the default key carries the TP rank but not the TP size, so MHA instances with different TP sharing one L3 can read wrong KV, and stale KV is still hit after a weight update. Every claim was checked against SGLang `0d311f2508` and Mooncake `ab259557`.
 
-- [SGLang PD Disaggregation Study Notes (Mooncake Backend): Code Structure, Request Flow, Transfer Layer, Fault Tolerance and Local Testing](./SGLang-PD-Disaggregation-Mooncake-Notes_en.md) · 2026-11-26
-  - Reads SGLang PD disaggregation in the order of one request splitting at the router and reaching D's first decode token: HTTP handles scheduling and discovery, ZMQ carries control messages, and P uses Mooncake TE to RDMA-WRITE the KV pages and first token into GPU memory that D allocated in advance, with no work from D's CPU. On one machine, KV transfer speed depends mostly on the number of blocks: with page_size=1 and scattered free pages bandwidth drops to 0.5~1.7 GB/s, and page_size ≥16 brings it back to 25~41 GB/s; with different TP on P and D, TTFT for 16384 tokens is 43 times that with matching TP. Every claim was checked against SGLang `f5149f367b` and Mooncake `30126135`.
+- [Understanding SGLang PD Disaggregation: KV Transfer, Fragmentation and Performance](./SGLang-PD-Disaggregation-Mooncake-Notes_en.md) · 2026-11-26
+  - In a single-host 1024-token KV transfer microbenchmark with scattered pages, bandwidth rose from 0.7–0.9 to 41.2 GB/s as tokens per page increased from 1 to 64. The article also examines time to first token under mismatched TP.
 
 - [Mooncake Transfer Engine Study Notes: Code Structure, Call Chain, Local Testing and the HiCache Path](./Mooncake-Transfer-Engine-Notes_en.md) · 2026-11-23
   - Reads classic TE in the order of one write going from Python to the NIC and back to COMPLETED: data structures, the data-path main chain, the control-path handshake, and how TENT differs. On one machine with a single NIC in loopback, RDMA reads and writes to both GPU memory and DRAM reach about 50 GB/s, the line rate of the 400Gb/s NIC. It ends with how SGLang HiCache reads and writes L3 through Mooncake Store and TE, and the L3 key format. Every claim was checked against Mooncake `30126135` and SGLang `f5149f367b`.

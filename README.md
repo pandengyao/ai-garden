@@ -10,10 +10,10 @@ Notes are grouped into topic folders. Each topic has an index page that lists al
 
 | Topic | What's inside |
 | --- | --- |
-| [Agents](./notes/agent/README.md) | Agent harness survey · MCP primer |
+| [Agents](./notes/agent/README.md) | LoongSage · Agent harness survey · MCP primer |
 | [Distillation](./notes/distillation/README.md) | On-policy distillation (OPD) and on-policy self-distillation (OPSD): a quarterly literature review, full translations of a blog post and papers, and plain-language paper explainers |
-| [Fundamentals](./notes/fundamentals/README.md) | Positional encoding illustrated · entropy, cross entropy and KL divergence |
-| [Inference](./notes/inference/README.md) | Mooncake and KVCache reuse · DeepSeek V4.1 Flash deployment · FlashAttention-2, FlashAttention-3 and FlashAttention-4 · Flash-Decoding |
+| [Fundamentals](./notes/fundamentals/README.md) | MoE EPLB · Positional encoding illustrated · entropy, cross entropy and KL divergence |
+| [Inference](./notes/inference/README.md) | W4AFP8 · Mooncake and KVCache reuse · DeepSeek V4.1 Flash deployment · FlashAttention-2, FlashAttention-3 and FlashAttention-4 · Flash-Decoding |
 | [LLM APIs](./notes/llm_api/README.md) | Free and low-cost LLM APIs: quotas, prices and setup |
 | [Multimodal](./notes/multimodal/README.md) | Free and low-cost TTS and text-to-image · Gemini 3 Pro Image |
 | [Scaling Laws](./notes/scaling_laws/README.md) | Kaplan, Chinchilla, and scaling laws for finetuning and distillation |
@@ -24,12 +24,15 @@ Notes are grouped into topic folders. Each topic has an index page that lists al
 
 Dates are when the notes were added.
 
+- 2026-12-13 · Agents: [Which Tokens Should Train the Model After a Partial Rollout?](./notes/agent/LoongSage-Partial-Rollout_en.md)
+- 2026-12-13 · Agents: [Token-In, Token-Out in Multi-Turn RL: When to Reuse a Prefix](./notes/agent/LoongSage-TITO_en.md)
+- 2026-12-13 · Fundamentals: [Training-Side EPLB: Who Owns the Gradient?](./notes/fundamentals/Training-Side-EPLB_en.md)
+- 2026-12-13 · Inference: [W4AFP8 Inference for DeepSeek-R1: From Expert Quantization to DeepEP](./notes/inference/DeepSeek-R1-W4AFP8_en.md)
 - 2026-12-08 · Inference: [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness (Plain-Language Explainer)](./notes/inference/FlashAttention_en.md)
 - 2026-12-08 · Inference: [FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning (Plain-Language Explainer)](./notes/inference/FlashAttention-2_en.md)
 - 2026-12-08 · Inference: [FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision (Full Paper Translation)](./notes/inference/FlashAttention-3-Fast-and-Accurate-Attention_en.md)
 - 2026-12-08 · Inference: [FlashAttention-4: Algorithm and Kernel Pipelining Co-Design for Asymmetric Hardware Scaling (Full Paper Translation)](./notes/inference/FlashAttention-4_en.md)
 - 2026-11-28 · Inference: [KV Cache Mechanisms in SGLang and Mooncake: Storage Tiers, Data Movement, Eviction, Transfer and Scheduling](./notes/inference/SGLang-Mooncake-KVCache-Mechanisms_en.md)
-- 2026-11-26 · Inference: [SGLang PD Disaggregation Study Notes (Mooncake Backend): Code Structure, Request Flow, Transfer Layer, Fault Tolerance and Local Testing](./notes/inference/SGLang-PD-Disaggregation-Mooncake-Notes_en.md)
 
 ## License
 

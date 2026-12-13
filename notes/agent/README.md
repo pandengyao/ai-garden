@@ -4,6 +4,12 @@
 
 [← Back to home](../../README.md)
 
+- [Which Tokens Should Train the Model After a Partial Rollout?](./LoongSage-Partial-Rollout_en.md) · 2026-12-13
+  - In LoongSage, resuming context, masking earlier tokens and deciding when to score a group are separate decisions.
+
+- [Token-In, Token-Out in Multi-Turn RL: When to Reuse a Prefix](./LoongSage-TITO_en.md) · 2026-12-13
+  - Reuse sampled token IDs when history grows. When it changes, start a new segment so training sees the context the model actually used.
+
 - [Agent = Model + Harness: An In-Depth Survey of LLM Harnesses](./Agent-Harness-Survey_en.md) · 2026-10-20
   - A harness is the whole runtime outside the model: system prompt, tools, sandbox, orchestration and context management. When constraints are tight or a generic harness doesn't match how the model was trained, swapping the harness can multiply scores; when conditions are relaxed, it mainly decides the cost. Includes a landscape of major products such as Hermes Agent, Pi, OpenCode and OpenClaw, plus progress on automated harness optimization and harness-native RL.
 
